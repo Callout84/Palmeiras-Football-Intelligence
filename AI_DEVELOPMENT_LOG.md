@@ -1,0 +1,2 @@
+## Participação
+Hewerson Francelino, estudante iniciante de Data Science na Alura em transição de carreira, definiu as perguntas, exigiu dados reais, revisão dos erros, comparação temporal e separação entre estudo privado e portfólio. A IA apoiou a preparação do código, revisão, testes e documentação. Uma dificuldade foi recuperar a montagem após a perda de arquivos temporários. A solução foi usar uma cópia com hash conferido. A validação humana permanece necessária.

@@ -1,0 +1,2 @@
+## Contrato de dados
+Objeto JSON com lista j. Cada partida exige id inteiro único, data ISO AAAA-MM-DD, adversario em texto, mando Mandante ou Visitante, gols_marcados e gols_sofridos inteiros não negativos, pontos conforme o placar (3, 1 ou 0). Eventos g e c usam partida_id. O arquivo mínimo serve à análise de partidas. Tabelas adicionais exigem o esquema completo. Ausência de cobertura impede inferir ausência de eventos.

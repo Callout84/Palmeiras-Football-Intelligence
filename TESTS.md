@@ -1,0 +1,2 @@
+## Reprodução
+Execute python -m unittest -v test_api após instalar Flask. Verifique 400 para parâmetros inválidos, 404 para rota ausente, 405 para escrita e 503 sem base. Compare as partidas por mando com o JSON. Abra o HTML sem rede, navegue com Tab e Enter, altere filtros e restaure. Com NVDA ou TalkBack, confirme foco, rótulos e leitura das mensagens. Confira exportação e orientação da tela em aparelho físico. Registre navegador, versão e falhas. Este roteiro por si só não comprova execução.
