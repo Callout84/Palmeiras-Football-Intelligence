@@ -2,9 +2,9 @@
 
 # Palmeiras Football Intelligence
 
-**Onde o Palmeiras perdeu 16 pontos de uma temporada para outra?** Na Série A de 2019, o time conquistou 74 pontos. Em 2020, somou 58. O recorte por mando revela uma divisão exata da queda. Foram oito pontos a menos em casa e oito fora.
+**Por que o Palmeiras somou 13 pontos a menos no segundo turno se marcou apenas um gol a menos?** Em 2026, o clube terminou o Brasileirão em 2º lugar, com 75 pontos e saldo de +35. A diferença entre os turnos convida a olhar a distribuição dos placares e os jogos decididos por um gol.
 
-Estudo independente de Hewerson Francelino sobre desempenho esportivo, qualidade dos dados e previsão pré-jogo. A demonstração pública reúne **76 partidas reais**, com 38 por temporada. O visitante pode conferir os resultados sem instalar Python.
+Projeto independente de **Hewerson Francelino**, estudante de Data Science na Alura. O painel reúne desempenho esportivo, elenco e finanças. Os filtros permitem explorar 114 partidas de três edições da Série A. O estudo de previsão pré-jogo permanece experimental.
 
 [![Acessar Dashboard Interativo](assets/cover/acessar.svg)](https://callout84.github.io/Palmeiras-Football-Intelligence/)
 
@@ -34,15 +34,15 @@ Uma comissão técnica quer saber se a perda de pontos se concentra fora de casa
 
 [Explorar o painel publicado](https://callout84.github.io/Palmeiras-Football-Intelligence/) · [Examinar o HTML](index.html) · [Consultar as fontes](SOURCES.md)
 
-1. Em **Visão executiva**, mantenha **Ano civil** em **Todos** e selecione **Temporada → 2020**. Confira 58 pontos em 38 jogos.
-2. Em **Mando**, escolha **Visitante**. O recorte passa a 23 pontos em 19 partidas. Selecione **Corinthians SP** para inspecionar uma delas.
-3. Use **Limpar** e abra **Defesa**. Compare a oscilação da média curta com a trajetória da média de 20 jogos.
+1. Abra **Performance** com a temporada **2026** e compare o aproveitamento como mandante e visitante. São 19 partidas em cada grupo.
+2. Em **Ataque** e **Defesa**, gire o gráfico 3D ou escolha 2D para comparar os valores. Use as médias móveis de 5, 10 e 20 jogos para observar a regularidade.
+3. Entre em **Elenco** para alternar entre os profissionais de 2026 e os inscritos no Mundial de 2025. Em **Financeiro**, compare o realizado com o orçamento de janeiro a outubro de 2026. **Transferências** separa estimativas de imprensa dos registros contábeis do arquivo de 2024.
 
-O painel usa OpenFootball sob CC0 e carrega Plotly pela internet. A opção **Importar um JSON local** aceita um arquivo autorizado de até 20 MiB no [formato documentado](DATA_DICTIONARY.md). A leitura ocorre no navegador. A demonstração funciona sem servidor Flask.
+O painel carrega Plotly pela internet. A opção **Importar um JSON local** aceita um arquivo autorizado de até 20 MiB no [formato documentado](DATA_DICTIONARY.md). A leitura ocorre no navegador. A demonstração funciona sem servidor Flask.
 
 ## Galeria de dashboards
 
-As visualizações abaixo reproduzem os indicadores do painel com o recorte público. São gráficos vetoriais, sem capturas da base restrita.
+**Arquivo visual • 2019 e 2020.** As figuras abaixo documentam a primeira comparação do projeto. Para explorar os gráficos de 2026, abra o painel acima.
 
 ### Visão executiva por temporada
 
@@ -64,6 +64,22 @@ Cada ponto resume dez jogos consecutivos. A janela atravessa a mudança de tempo
 
 ## Principais indicadores
 
+
+### Brasileirão 2026
+
+| Indicador | 1º turno | 2º turno | Variação | Total |
+|---|---:|---:|---:|---:|
+| Partidas | 19 | 19 | 0% | 38 |
+| Pontos | 44 | 31 | −29,5% | 75 |
+| Gols marcados | 33 | 32 | −3,0% | 65 |
+| Gols sofridos | 14 | 16 | +14,3% | 30 |
+| Jogos sem sofrer gol | 7 | 9 | +28,6% | 16 |
+
+**Ponto de atenção.** No segundo turno, o Palmeiras passou mais jogos sem sofrer gols, mas sofreu 16 nos outros dez jogos. A média nesses jogos subiu de 1,17 para 1,60. Essa concentração merece investigação antes de atribuir a queda nos pontos à defesa.
+
+Fonte dos cálculos — [placares e classificação do clube](https://palmeiras.com.br/classificacao/brasileiro/). Cada turno compreende 19 rodadas da competição.
+
+### Comparação histórica • 2019 e 2020
 | Indicador | Série A 2019 | Série A 2020 | Variação |
 |---|---:|---:|---:|
 | Partidas | 38 | 38 | 0% |
@@ -83,11 +99,11 @@ Variações calculadas antes do arredondamento. Aproveitamento é a razão entre
 
 ![Fluxo público de OpenFootball até o painel estático e fluxo local de JSON autorizado até a API Flask e o notebook.](assets/architecture/fluxo.svg)
 
-A [arquitetura](ARCHITECTURE.md) oferece dois caminhos. A página pública já contém as partidas autorizadas. No computador do usuário, a API lê um arquivo independente. Os dados privados do estudo permanecem fora do repositório.
+A [arquitetura](ARCHITECTURE.md) oferece dois caminhos. A página pública já contém os placares e os indicadores calculados. O diagrama representa o fluxo histórico de 2019 e 2020. No computador do usuário, a API lê um arquivo independente. Os dados privados do estudo permanecem fora do repositório.
 
 ## Engenharia e tratamento de dados
 
-A demonstração seleciona jogos do Palmeiras nos arquivos de cada edição, lê o placar final e orienta os gols pela perspectiva do clube. A vitória vale três pontos, o empate um e a derrota zero. Cada jogo recebe um identificador local. A data determina o ano civil e o arquivo de origem determina a temporada.
+Para 2026, organizei os placares publicados pelo clube por rodada, data, adversário e mando. O identificador local combina temporada e rodada. Gols e pontos seguem a perspectiva do Palmeiras. Os jogos de 2019 e 2020 vêm do OpenFootball. As lacunas entre edições permanecem sem preenchimento.
 
 O [validador Python](api.py) confere IDs, datas, mando, placares, pontos e vínculos de eventos. O [notebook didático](Emerald_Intelligence.ipynb) mostra como agrupar jogos por ano civil e calcular a média de gols sofridos.
 
@@ -128,7 +144,7 @@ Um problema concreto foi comparar exercícios financeiros e séries esportivas c
 
 ## Qualidade, validação e governança
 
-- **Demonstração pública** — 76 datas distintas, 38 jogos por edição e 19 por mando em cada uma. Os filtros e a navegação foram conferidos no site publicado.
+- **Painel de 2026** — conferência das 38 rodadas, 19 por mando, 21 vitórias, 12 empates e 5 derrotas. O total confere com a classificação do clube. Os testes locais verificaram filtros e cálculos. O arquivo de 2019 e 2020 contém outras 76 partidas.
 - **Homologação anterior da RC2** — 47 arquivos Parquet verificados e cinco testes Flask por distribuição. O [roteiro de testes](TESTS.md) identifica as verificações locais.
 - **Rastreabilidade** — [fontes](SOURCES.md), [governança](DATA_GOVERNANCE.md), [licenças](LICENCAS.md) e [manifesto](SHA256SUMS.txt).
 
@@ -174,7 +190,7 @@ Abra `.venv/painel-local.html` diretamente e selecione o JSON. Para o notebook, 
 
 ## Limitações e pontos de atenção
 
-- As duas edições públicas não representam todo o histórico do Palmeiras. O estudo mais amplo possui lacunas e usa outras fontes.
+- O painel cobre a Série A de 2019, 2020 e 2026. Os dados são uma fotografia de 17/12/2026, sem atualização automática. O balancete até outubro é parcial e não auditado. As cinco operações citadas pelo ge não formam um total anual. O estádio do banner é uma ilustração gerada por IA.
 - Uma associação entre tática e resultado não demonstra causalidade. Ausência de observação não equivale a zero.
 - A reprodução histórica usou arquivos congelados. A coleta remota integral não foi repetida.
 - Testes automatizados de acessibilidade não substituem a avaliação com leitores de tela e dispositivos físicos. A versão online depende do acesso à CDN do Plotly.
@@ -222,4 +238,3 @@ Acredito que a curiosidade, a dedicação, a capacidade de aprender e o uso resp
 ## Declaração de independência
 
 > O Palmeiras Football Intelligence é um projeto independente, desenvolvido para fins educacionais, de pesquisa e aprendizado em Data Science, sem vínculo institucional, comercial ou profissional com a Sociedade Esportiva Palmeiras.
-
