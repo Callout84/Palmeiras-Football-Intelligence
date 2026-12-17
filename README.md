@@ -3,6 +3,8 @@
 
 Estudo independente de Hewerson Francelino, estudante iniciante de Data Science na Alura em transição de carreira. A IA apoiou o aprendizado, a revisão de código e a organização de testes. Sem vínculo com o clube.
 
+> O Palmeiras Football Intelligence é um projeto independente, desenvolvido para fins educacionais, de pesquisa e aprendizado em Data Science, sem vínculo institucional, comercial ou profissional com a Sociedade Esportiva Palmeiras.
+
 ## Problema
 Como a regularidade defensiva varia ao longo dos anos? Para avaliar uma mudança, compare partidas observadas, mando e adversários antes de interpretar o resultado.
 
