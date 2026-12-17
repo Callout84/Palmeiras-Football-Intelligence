@@ -25,7 +25,14 @@ input::file-selector-button{padding:12px;border:0;border-radius:8px;background:#
 select.ativo{border-color:#22C55E;background:#123C29}article{box-shadow:inset 0 1px #294B3D}
 article b{font-variant-numeric:tabular-nums}button:active{border-color:#86EFAC}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
-summary{cursor:pointer;color:#34D399}#importar{margin:14px 0;padding:12px}#source{line-height:1.55}#filters{flex-wrap:wrap}select{max-width:100%}main{min-width:0}body{background:#071A14}button[aria-current=true]{background:#064E3B;color:#F8FAFC;border-color:#10B981}</style>
+summary{cursor:pointer;color:#34D399}#importar{margin:14px 0;padding:12px}#source{line-height:1.55}#filters{flex-wrap:wrap}select{max-width:100%}main{min-width:0}body{background:#071A14}button[aria-current=true]{background:#064E3B;color:#F8FAFC;border-color:#10B981}
+.motion-tools{display:flex;gap:7px;flex-wrap:wrap;margin:9px 0}
+.motion-tools button{font-size:14px;font-variant-numeric:tabular-nums;padding:8px 13px}
+.motion-tools button[aria-pressed=true]{border-color:#10B981;background:#064E3B}
+.motion-tools button[aria-pressed=false]{background:#071A14}
+canvas+div{padding:12px 6px 0;font-variant-numeric:tabular-nums}
+.js-plotly-plot[hidden]{display:none!important}
+</style>
 <a class="skip" href="#title">Pular para a análise</a><aside aria-label="Navegação do projeto"><strong>EMERALD</strong> Intelligence<br><small>PALMEIRAS • SÉRIE A</small><button id="mobile" aria-expanded="false" aria-controls="nav">Menu de análises</button><nav id="nav" aria-label="Análises"></nav></aside>
 <main><small id="source" role="status">Fonte local · sem envio de arquivos</small><h1 id="title" tabindex="-1">Visão executiva</h1><div id="filters"></div><p id="notice" role="status"></p><details id="importar"><summary>Importar um JSON local</summary><h2>Abrir dados do projeto</h2><p>Selecione um JSON autorizado. O navegador lê o arquivo neste dispositivo e os dados ficam apenas nesta sessão.</p><label for="arquivo">Escolher arquivo de partidas</label><input type="file" accept=".json,application/json" id="arquivo"><details><summary>Formato esperado</summary><p>Objeto com lista j de partidas. Campos obrigatórios por jogo — id inteiro, data AAAA-MM-DD, adversario, mando (Mandante ou Visitante), gols_marcados, gols_sofridos e pontos. Use arquivos confiáveis de até 20 MiB.</p></details></details><button id="backDemo" hidden>Voltar à demonstração</button><div id="cards"></div><p id="note"></p><div id="body"></div><footer>Hewerson Francelino · Estudante iniciante de Data Science na Alura · Desenvolvimento com apoio de IA · Projeto independente, sem vínculo com o clube. Dados da demonstração · OpenFootball (CC0).</footer></main>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script><script type="application/json" id="snapshot"></script>
@@ -36,6 +43,211 @@ let D,page=0,filters={},charts=[],renderId=0
 function el(tag,parent,text){let x=document.createElement(tag);if(text!=null)x.textContent=text;parent.appendChild(x);return x}
 function card(k,v,t=''){let a=el('article',$('cards'));el('small',a,k);el('b',a,v);el('small',a,t)}
 function table(name,headers,rows){let s=el('section',$('body'));el('h2',s,name);let box=el('div',s);box.className='scroll';box.tabIndex=0;box.setAttribute('role','region');box.setAttribute('aria-label',name);let t=el('table',box);t.setAttribute('aria-label',name);let h=el('tr',el('thead',t));headers.forEach(k=>el('th',h,k).setAttribute('scope','col'));let b=el('tbody',t);rows.forEach(row=>{let tr=el('tr',b);row.forEach(v=>el('td',tr,v??'—'))});if(rows.length){let hint=el('p',s,'Use as setas ou deslize para consultar a tabela completa.');hint.className='ajuda';s.insertBefore(hint,box);let sync=()=>hint.hidden=box.scrollWidth<=box.clientWidth&&box.scrollHeight<=box.clientHeight;new ResizeObserver(sync).observe(box);sync()}if(!rows.length)el('p',s,'Sem registros disponíveis para este recorte.')}
+// Projeção ortográfica. X é o período, Y é a série e Z é o valor observado.
+const disposers = new Set()
+let preferredView = '3D'
+function motion(section, flat, traces, unit, title) {
+ const host = el('div',section)
+ section.insertBefore(host, flat)
+ const tools = el('div',host), panel = el('div',host)
+ tools.className='motion-tools'
+ function button(parent,label,action) {
+   const b=el('button',parent,label)
+   b.type='button'; b.onclick=action
+   return b
+ }
+ const three=button(tools,'3D',()=>switchTo(true)),two=button(tools,'2D',()=>switchTo(false))
+ const controls=el('div',panel),legend=el('div',panel)
+ controls.className='motion-tools';legend.className='motion-tools'
+ const canvas=el('canvas',panel)
+ canvas.tabIndex=0
+ canvas.setAttribute('aria-label',title+'. Setas horizontais percorrem registros. Setas verticais giram. Espaço pausa ou reproduz.')
+ canvas.style.cssText='width:100%;height:clamp(320px,42vw,460px);display:block;cursor:grab;touch-action:pan-y;border-radius:12px'
+ const timeline=el('div',panel),readout=el('strong',timeline),slider=el('input',timeline)
+ slider.type='range';slider.min=0;slider.step=1
+ slider.setAttribute('aria-label','Posição na animação de '+title)
+ slider.style.cssText='width:100%;margin:4px 0;accent-color:#34D399;min-height:32px'
+ el('small',panel,'Arraste para girar. Passe o cursor ou toque nos pontos para ler os valores. As cores separam séries. A altura representa '+(unit.toLowerCase()||'eventos')+'.')
+ const ctx=canvas.getContext('2d'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ const palette=['#34D399','#FBBF24','#93C5FD','#F9A8D4','#C4B5FD']
+ const data=traces.map((t,k)=>({
+   label:t.name||unit||'Eventos',color:palette[k%palette.length],on:true,
+   rows:(t.orientation==='h'?t.y:t.x).map((x,i)=>({x,v:t.orientation==='h'?t.x[i]:t.y[i],n:t.customdata?.[i],info:t.text?.[i]}))
+ }))
+ const scatter=page===5,decimal=page===8?4:2
+ const count=Math.max(...data.map(d=>d.rows.length))
+ const values=data.flatMap(d=>d.rows.map(r=>r.v)).filter(Number.isFinite)
+ if(!values.length||!ctx){host.remove();return}
+ const bars=!scatter&&(count<=12||traces[0].type==='bar')
+ const ticks=Array.from({length:count},(_,i)=>i).filter(i=>data.some(d=>Number.isFinite(d.rows[i]?.v)))
+ slider.max=ticks.length-1
+ const low=Math.min(0,...values),high=Math.max(0,...values)
+ const span=high-low||1, top=high+span*.12
+ let progress=1,angle=-.27,tilt=.39,zoom=1,index=ticks.length-1,frames=0,active=false,seen=false,mode=true,points=[],drag=null
+ const months='Jan Fev Mar Abr Mai Jun Jul Ago Set Out Nov Dez'.split(' ')
+ function period(x) {
+   if(scatter)return f(x)+'% de posse'
+   if(/^\d{4}-\d\d-\d\d$/.test(String(x)))return x.split('-').reverse().join('/')
+   return filters.ano&&count===12&&typeof x==='number'?months[x-1]+' '+filters.ano:String(x)
+ }
+ function stop(){progress=1;cancelAnimationFrame(frames);active=false;play.textContent='▶ Reproduzir'}
+ function seek(i){stop();index=Math.max(0,Math.min(ticks.length-1,i));paint()}
+ function animate(restart=false){
+   if(active&&!restart){stop();paint();return}
+   stop()
+   if(restart||index===ticks.length-1)index=0
+   let begin=index,t0=performance.now()
+   active=true;play.textContent='Ⅱ Pausar'
+   function step(t){
+     const elapsed=t-t0
+     index=Math.min(ticks.length-1,begin+Math.floor(elapsed/Math.max(95,2600/ticks.length)))
+     const phase=(elapsed/Math.max(95,2600/ticks.length))%1
+     progress=bars&&!reduced.matches?1-Math.pow(1-Math.min(1,phase*1.4),3):1
+     if(elapsed>=(ticks.length-begin)*Math.max(95,2600/ticks.length)){progress=1;paint();stop()}
+     else {paint();frames=requestAnimationFrame(step)}
+
+   }
+   step(t0)
+ }
+ const play=button(controls,'▶ Reproduzir',()=>animate())
+ button(controls,'↻ Reiniciar',()=>animate(true))
+ function rotate(a){angle=Math.max(-.88,Math.min(.88,angle+a));paint()}
+ button(controls,'Girar ←',()=>rotate(-.18));button(controls,'Girar →',()=>rotate(.18))
+ button(controls,'Restaurar vista',()=>{angle=-.27;tilt=.39;zoom=1;paint()})
+ button(controls,'PNG',()=>{const a=document.createElement('a');a.download='emerald-3d.png';a.href=canvas.toDataURL();a.click()})
+ data.forEach(d=>{
+   d.b=button(legend,d.label,()=>{d.on=!d.on;paint()})
+   d.b.style.color=d.color
+ })
+ function paint(){
+   if(!mode||!canvas.isConnected)return
+   const W=canvas.clientWidth,H=canvas.clientHeight
+   if(!W)return
+   const ratio=Math.min(2,devicePixelRatio||1)
+   if(canvas.width!==Math.round(W*ratio)||canvas.height!==Math.round(H*ratio)){
+     canvas.width=Math.round(W*ratio);canvas.height=Math.round(H*ratio)
+   }
+   ctx.setTransform(ratio,0,0,ratio,0,0)
+   ctx.fillStyle='#071A14';ctx.fillRect(0,0,W,H)
+   const current=ticks[index],row=data.find(d=>d.rows[current])?.rows[current]
+   slider.value=index
+   const summary=period(row.x)+(row.info?' · '+row.info:'')+(row.n!=null?' · '+row.n+' jogos':'')
+   readout.textContent=summary
+   slider.setAttribute('aria-valuetext',summary)
+   const si=Math.sin(angle),co=Math.cos(angle),st=Math.min(Math.sin(tilt),(H-150)*.42/(Math.abs(si)*W/co+155)),ct=Math.cos(tilt)
+   const depth=Math.min(150,Math.max(60,W*.19)),width=W-(W<480?94:135)-depth*Math.abs(si)
+   const len=Math.max(40,width/co),zScale=(H-122-(Math.abs(si)*len+co*depth)*st)/(top-low)
+   const scale=Math.max(45/(top-low),zScale)
+   const cx=W/2+10, cy=H-62-(Math.abs(si)*len+co*depth)*st/2
+   function project(x,y,z){
+     return [cx+(x*co-y*si)*zoom,cy+(x*si+y*co)*st-(z-low)*scale]
+   }
+   function line(a,b,color,w=1){ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.strokeStyle=color;ctx.lineWidth=w;ctx.stroke()}
+   function face(p,c){ctx.beginPath();p.forEach(q=>ctx.lineTo(...q));ctx.closePath();ctx.fillStyle=c;ctx.fill()}
+   function label(p,v,c,dy=0,align='center'){
+     ctx.font='600 '+(W<500?11:13)+'px system-ui';ctx.textAlign=align
+     let x=p[0],y=p[1]+dy
+     ctx.lineWidth=4;ctx.strokeStyle='#071A14';ctx.strokeText(v,x,y);ctx.fillStyle=c;ctx.fillText(v,x,y)
+   }
+   const left=-len/2,right=len/2,back=-depth/2,front=depth/2
+   face([[left,back],[right,back],[right,front],[left,front]].map(([x,y])=>project(x,y,low)),'#0D3026')
+   const divisions=W<500?3:4
+   for(let i=0;i<=divisions;i++){
+     const v=low+span*i/divisions
+     const p=project(left,back,v)
+     line(p,project(right,back,v),'#295447')
+     line(p,project(left,front,v),'#295447')
+     label(project(left,front,v),f(v,decimal),'#BAD6CD',4,'right')
+   }
+   const xs=data.flatMap(d=>d.rows.map(r=>r.x)).filter(Number.isFinite)
+   const minX=Math.min(...xs),rangeX=Math.max(...xs)-minX||1
+   const X=(i,r)=>left+len*(scatter?(r.x-minX)/rangeX:(i+.5)/count)
+   const freq=Math.max(1,Math.ceil(count/(Math.max(2,W/100))))
+   data[0].rows.forEach((r,i)=>{
+     if(scatter||i%freq!==0)return
+     const x=X(i,r)
+     line(project(x,back,low),project(x,front,low),'#234A3E')
+     let t=period(r.x)
+     if(t.length>11)t=t.slice(0,10)+'…'
+     label(project(x,front,low),t,'#B1D4C9',24)
+   })
+   if(scatter)for(let i=0;i<=2;i++)label(project(left+len*i/2,front,low),f(minX+rangeX*i/2)+'%','#BAD6CD',22)
+   points=[]
+   const labels=[]
+   data.forEach((d,k)=>{
+     const now=d.rows[current]?.v
+     d.b.textContent=(d.on?'● ':'○ ')+d.label+' · '+(Number.isFinite(now)?f(now,decimal):'—')
+     d.b.setAttribute('aria-pressed',String(d.on))
+     if(!d.on)return
+     const y=back+(k+.5)*depth/data.length
+     let last
+     d.rows.forEach((r,i)=>{
+       if(i>current||!Number.isFinite(r.v)){last=null;return}
+       const x=X(i,r)+(bars?(k-(data.length-1)/2)*Math.min(50,len/count/data.length*.72):0),p=project(x,y,r.v)
+       points.push({p,i})
+       if(bars){
+         const w=Math.min(31,len/count*.34/data.length),b=Math.min(14,depth/data.length*.31)
+         const rect=z=>[[x-w,y-b],[x+w,y-b],[x+w,y+b],[x-w,y+b]].map(([u,v])=>project(u,v,z))
+         const a=rect(0),t=rect(r.v*(i===current?progress:1)),side=si>0?1:3
+         face([a[3],a[2],t[2],t[3]],d.color+'BE')
+         face([a[side],a[side-1],t[side-1],t[side]],d.color+'80')
+         face(t,d.color)
+       }else{
+         if(last&&!scatter)line(last,p,d.color,2.6)
+         ctx.beginPath();ctx.arc(...p,i===current?5:2.6,0,Math.PI*2);ctx.fillStyle=d.color;ctx.fill()
+       }
+       last=p
+       if(i===current||bars&&count*data.length<=W/58)labels.push([bars&&i===current?project(x,y,r.v*progress):p,f(r.v,decimal),d.color,i===current])
+     })
+   })
+   let taken=[]
+   for(let [p,v,c,focus] of labels.sort((a,b)=>Number(b[3])-Number(a[3]))){
+     let dy=-12
+     while(taken.some(([x,y])=>Math.abs(x-p[0])<47&&Math.abs(y-p[1]-dy)<18))dy-=19
+     if(p[1]+dy<16)continue
+     label(p,v,c,dy);taken.push([p[0],p[1]+dy])
+   }
+ }
+ function switchTo(on){
+   preferredView=on?'3D':'2D';mode=on;panel.hidden=!on;flat.hidden=on
+   three.setAttribute('aria-pressed',String(on));two.setAttribute('aria-pressed',String(!on))
+   if(on)paint();else{stop();requestAnimationFrame(()=>{if(flat.isConnected&&flat.data)Plotly.Plots.resize(flat)})}
+ }
+ slider.oninput=()=>seek(+slider.value)
+ canvas.onkeydown=e=>{
+   const keys={ArrowRight:()=>seek(index+1),ArrowLeft:()=>seek(index-1),ArrowUp:()=>rotate(.14),ArrowDown:()=>rotate(-.14),' ':()=>animate()}
+   if(keys[e.key]){e.preventDefault();keys[e.key]()}
+ }
+ function inspect(e){
+   const box=canvas.getBoundingClientRect()
+   const dist=q=>Math.hypot(q.p[0]-e.clientX+box.left,q.p[1]-e.clientY+box.top)
+   const q=points.reduce((a,b)=>!a||dist(b)<dist(a)?b:a,null)
+   if(q&&dist(q)<26){
+     const r=data.find(d=>d.rows[q.i])?.rows[q.i]
+     const msg=period(r.x)+(r.info?' · '+r.info:'')+'  |  '+data.filter(d=>d.on).map(d=>d.label+' '+f(d.rows[q.i]?.v,decimal)).join(' · ')
+     readout.textContent=msg;canvas.title=msg
+   }else{canvas.title='Arraste para girar';readout.textContent=slider.getAttribute('aria-valuetext')}
+ }
+ canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,angle,tilt];canvas.setPointerCapture(e.pointerId)}
+ canvas.onpointermove=e=>{
+   if(!drag){if(!active)inspect(e);return}
+   tilt=Math.max(.12,Math.min(.61,drag[3]+(e.clientY-drag[1])*.004))
+   angle=drag[2];rotate((e.clientX-drag[0])*.004)
+ }
+ canvas.onpointerup=e=>{drag=null;inspect(e)}
+ canvas.onpointercancel=()=>drag=null
+ canvas.onpointerleave=()=>{if(!drag)paint()}
+ const resize=new ResizeObserver(paint);resize.observe(canvas)
+ const observer=new IntersectionObserver(entries=>{
+   if(entries[0].isIntersecting&&mode&&!seen){seen=true;if(!reduced.matches)animate(true)}
+   else if(!entries[0].isIntersecting&&active){stop();paint()}
+ },{threshold:.15})
+ observer.observe(canvas)
+ disposers.add(()=>{stop();resize.disconnect();observer.disconnect()})
+ switchTo(preferredView==='3D')
+}
+
+
 function plot(title,traces,unit,extra={}){
  let s=el('section',$('body'));el('h2',s,title);let div=el('div',s);div.setAttribute('aria-label',title);div.setAttribute('role','group')
  let axis={gridcolor:'#294B3D',tickfont:{size:12},linecolor:'#86EFAC',showline:true,automargin:true,zeroline:false}
@@ -47,7 +259,7 @@ function plot(title,traces,unit,extra={}){
  for(let t of traces){let label=t.name||title;el('strong',list,label);let ul=el('ul',list);(t.x||[]).forEach((x,i)=>{let y=t.y[i];if(t.orientation==='h'){el('li',ul,y+' · '+x+' eventos');return}let n=t.customdata?.[i];el('li',ul,(t.text?.[i]||'')+' '+(x??'—')+' · '+(y==null?'Sem registro':typeof y==='number'?f(y,page===8?4:2):y)+' '+unit+(n!=null?' · '+n+' jogos':''))})}
  let caption=el('p',s,$('source').textContent+' · '+(unit||'Eventos')+' · '+(page===5?traces[0].x.length+' observações':page===9||page===10?traces[0].x.length+' exercícios':page===8?traces.length+' métodos':page===6||page===7?'Até 10 atletas':'Recorte dos filtros'));caption.className='ajuda';s.insertBefore(caption,div)
  let job=Plotly.newPlot(div,traces,{paper_bgcolor:'#102B20',plot_bgcolor:'#102B20',font:{color:'#F1F5F9',family:'Arial, sans-serif',size:13},height:narrow?450:390,margin:{l:44,r:18,b:narrow?110:80,t:22},colorway:['#22C55E','#86EFAC','#FBBF24','#F87171'],separators:',.',legend:{orientation:'h',y:-.21},xaxis:{...axis},yaxis:{...axis,title:{text:unit,standoff:8}},hoverlabel:{bgcolor:'#081C15',font:{color:'#F1F5F9'}},...extra},{responsive:true,displaylogo:false,modeBarButtonsToRemove:['lasso2d','select2d'],toImageButtonOptions:{format:'png',scale:2}})
- charts.push(job)
+ charts.push(job);motion(s,div,traces,unit,title)
 }
 function field(k,name,values,all='Todos'){let label=el('label',$('filters'),name),sel=el('select',label);sel.id=k;sel.add(new Option(all,''));values.forEach(x=>sel.add(new Option(x,x)));sel.value=filters[k]||'';sel.classList.toggle('ativo',!!sel.value);sel.onchange=()=>{filters[k]=sel.value;render();$(k)?.focus({preventScroll:true})}}
 function group(a,k){let m=new Map;for(let x of a){let key=k(x);if(!m.has(key))m.set(key,[]);m.get(key).push(x)}return [...m]}
@@ -55,6 +267,7 @@ const delta=(x,y)=>x==null||y==null||!y?'Sem base comparável':(x/y>1?'+':'')+f(
 function anos(){let first=+D.j[0].data.slice(0,4),last=+D.j.at(-1).data.slice(0,4);return Array.from({length:last-first+1},(_,i)=>first+i)}
 let demo=true;function view(i){page=i;filters={};$('nav').classList.remove('open');$('mobile').setAttribute('aria-expanded','false');Array.from($('nav').children).forEach(b=>b.setAttribute('aria-current',String(i===+b.dataset.page)));render();$('title').focus({preventScroll:true});window.scrollTo(0,0)}
 function render(){
+ for(const cleanup of disposers)cleanup();disposers.clear()
  let ticket=++renderId;charts=[];document.querySelectorAll('.js-plotly-plot').forEach(x=>Plotly.purge(x));for(let id of ['cards','notice','body','note','filters'])$(id).replaceChildren()
  $('title').textContent=pages[page];$('source').textContent='Dados locais · Ano civil'
  try{draw();Promise.all(charts).then(()=>{if(ticket===renderId)document.body.dataset.ready=String(ticket)}).catch(fail)}catch(e){fail(e)}
